@@ -1,0 +1,544 @@
+{
+  "name": "Trade Enquiry Email Campaign - Optimized",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "a76bd38d-2d8b-42d5-9049-bad3f05c457e",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -1856,
+        64
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "download",
+        "fileId": {
+          "__rl": true,
+          "value": "1iQ6dv5a_zYaTYULZjc__J_RnbHmlZTXT",
+          "mode": "list",
+          "cachedResultName": "testing.xlsx",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1iQ6dv5a_zYaTYULZjc__J_RnbHmlZTXT/edit?usp=drivesdk&ouid=100790167351151668303&rtpof=true&sd=true"
+        },
+        "options": {}
+      },
+      "id": "820e9e7a-a0b4-4227-a658-6d6933b5711b",
+      "name": "Download Excel File",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        -1632,
+        64
+      ],
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "95vNpAFf3GACfw26",
+          "name": "Google Drive account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "download",
+        "fileId": {
+          "__rl": true,
+          "value": "1C7S6P7Qwa3YGK0hJbMzJvX7T4T1QUdpf",
+          "mode": "list",
+          "cachedResultName": "intro.jpeg",
+          "cachedResultUrl": "https://drive.google.com/file/d/1C7S6P7Qwa3YGK0hJbMzJvX7T4T1QUdpf/view?usp=drivesdk"
+        },
+        "options": {}
+      },
+      "id": "bcf36c22-4f57-4ddf-a170-2f387dfcd5d8",
+      "name": "Download Attachment",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        -1648,
+        -240
+      ],
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "95vNpAFf3GACfw26",
+          "name": "Google Drive account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "xlsx",
+        "options": {}
+      },
+      "id": "3ba55632-1c88-4228-bb97-22a68d2ca6fe",
+      "name": "Extract Excel Data",
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1,
+      "position": [
+        -1408,
+        64
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Clean and map Excel data to proper format\nreturn items.map(item => {\n  const row = item.json;\n  \n  // Extract data from Excel columns (adjust column names as needed)\n  const contactCell = (row['__EMPTY'] || row['Contact'] || '').toString().trim();\n  const phoneCell = (row['__EMPTY_1'] || row['Phone'] || '').toString().trim();\n  const email = (row['__EMPTY_2'] || row['Email'] || '').toString().trim().toLowerCase();\n  const itemsCell = (row['__EMPTY_3'] || row['Items'] || '').toString().trim();\n  \n  // Skip header rows and empty rows\n  if (contactCell.toLowerCase() === 'contact' || \n      contactCell.toLowerCase() === 'name' || \n      !email) {\n    return null;\n  }\n  \n  return {\n    json: {\n      contact_cell: contactCell,\n      phone_cell: phoneCell,\n      email: email,\n      items_cell: itemsCell,\n      row_index: item.json.__rowNum || 0\n    }\n  };\n}).filter(item => item !== null);"
+      },
+      "id": "18a60fb3-05ca-40fa-82b7-01bb734350b0",
+      "name": "Clean & Map Data",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1216,
+        64
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "email-validation",
+              "leftValue": "={{ $json.email }}",
+              "rightValue": "@",
+              "operator": {
+                "type": "string",
+                "operation": "contains"
+              }
+            },
+            {
+              "id": "email-not-empty",
+              "leftValue": "={{ $json.email }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEquals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "d4bcbe13-02a0-42ee-b1d2-ca6ae484d69b",
+      "name": "Validate Email",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        -1024,
+        64
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "c493c754-5442-4d38-b6ed-027e62925b5c",
+      "name": "Merge Data with Attachment",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [
+        -880,
+        -256
+      ]
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "f83a186c-e476-4cd4-bf5d-a7345425bce6",
+      "name": "Process Each Row",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        -688,
+        -256
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are an AI agent that extracts contact information and generates professional B2B sourcing outreach emails.\n\n**INPUT DATA:**\nEmail: {{ $json.email }}\nContact Info: {{ $json.contact_cell }}\nItems of Interest: {{ $json.items_cell }}\n\n**YOUR TASK:**\n1. Extract the contact's first name from the contact_cell. If you can't find a clear name, use \"there\" instead of a name.\n2. Identify the items of interest from items_cell.\n3. Generate a professional outreach email using the EXACT structure below.\n\n**EMAIL STRUCTURE (Follow exactly):**\n\nSubject: \"Regarding your inquiry for [Items]\"\n\nBody:\nHi [Name],\n\nI came across your enquiry regarding [items_of_interest].\n\nMB Enterprises is a trusted textile buying house with over 30 years of industry experience in import and export, offering customized sourcing solutions for [rephrase items_of_interest in context], cotton, recycled fibers, performance textiles, and home textiles. With a network of verified suppliers across major textile-producing regions, we support businesses seeking consistent quality, competitive pricing, and smooth supply chain coordination.\n\nTo share the most suitable options, could you please confirm the specific specifications, required finishes, and approximate quantities you're planning?\n\nOnce I have these details, I'll prepare our recommended options, pricing, and lead times for you.\n\nBest regards,\nHuzaifa\nMarketing Manager\nMB Enterprises\n\n**CRITICAL RULES:**\n- Use professional \"Buying House\" tone - authoritative but friendly\n- NO filler phrases like \"I'm writing to you today\" or \"I hope this email finds you well\"\n- Be concise and action-oriented\n- Return ONLY valid JSON, no markdown, no explanations\n\n**OUTPUT FORMAT (JSON only):**\n{\n  \"contact\": {\n    \"name\": \"extracted first name or 'there'\",\n    \"email\": \"{{ $json.email }}\"\n  },\n  \"email_subject\": \"Regarding your inquiry for [Items]\",\n  \"email_body\": \"complete email body with proper line breaks using \\n\"\n}",
+        "options": {
+          "systemMessage": "You are a professional B2B email writer specializing in textile sourcing. Always respond with valid JSON only, no markdown formatting."
+        }
+      },
+      "id": "5b716b25-14bb-41be-bbe4-af1957eab246",
+      "name": "Generate Email with AI",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.6,
+      "position": [
+        -432,
+        -240
+      ]
+    },
+    {
+      "parameters": {
+        "options": {
+          "maxOutputTokens": 1000,
+          "temperature": 0.3
+        }
+      },
+      "id": "667a79b5-49cc-4cf9-a81d-96dafecbd049",
+      "name": "Gemini Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        -432,
+        0
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": "iIPNHBRvH97QKTT2",
+          "name": "Google Gemini(PaLM) Api account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Robust JSON parser with error handling\nconst item = $input.all()[0];\nlet rawOutput = item.json.output || item.json.text || '';\n\n// Clean the output\nrawOutput = rawOutput\n  .replace(/```json/g, '')\n  .replace(/```/g, '')\n  .trim();\n\n// Extract JSON from text\nconst firstBracket = rawOutput.indexOf('{');\nconst lastBracket = rawOutput.lastIndexOf('}');\n\nlet parsedData = {\n  contact: { name: 'Customer', email: $('Process Each Row').item.json.email },\n  email_subject: 'Regarding your inquiry',\n  email_body: 'Email generation failed. Please contact support.'\n};\n\nif (firstBracket !== -1 && lastBracket !== -1) {\n  const jsonString = rawOutput.substring(firstBracket, lastBracket + 1);\n  \n  try {\n    parsedData = JSON.parse(jsonString);\n  } catch (e) {\n    console.error('JSON Parse Error:', e.message);\n    console.error('Raw output:', rawOutput);\n  }\n}\n\n// Ensure all fields are strings\nconst receiver_email = (parsedData.contact?.email || $('Process Each Row').item.json.email).toString().trim();\nconst subject = (parsedData.email_subject || 'Regarding your inquiry').toString();\nconst body = (parsedData.email_body || 'Email body could not be generated.').toString();\nconst contact_name = (parsedData.contact?.name || 'Customer').toString();\n\n// Get the original row data for logging\nconst originalRow = $('Process Each Row').item.json;\n\nreturn {\n  json: {\n    receiver_email: receiver_email,\n    subject: subject,\n    body: body,\n    contact_name: contact_name,\n    items_cell: originalRow.items_cell,\n    row_index: originalRow.row_index,\n    parse_error: false\n  }\n};"
+      },
+      "id": "3e318958-61c2-48cc-99df-e2162e4d75e3",
+      "name": "Parse AI Output",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -112,
+        -240
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Add the attachment binary to the email data\nconst emailData = $input.item.json;\n\n// Get the attachment from the Download Attachment node\nconst attachmentItems = $('Download Attachment').all();\n\nif (!attachmentItems || attachmentItems.length === 0) {\n  console.error('No attachment found');\n  return {\n    json: emailData,\n    binary: {}\n  };\n}\n\nconst attachmentBinary = attachmentItems[0].binary;\nconst binaryKey = Object.keys(attachmentBinary)[0];\n\nif (!binaryKey) {\n  console.error('Attachment binary key not found');\n  return {\n    json: emailData,\n    binary: {}\n  };\n}\n\n// Return email data with attachment\nreturn {\n  json: emailData,\n  binary: {\n    attachment: attachmentBinary[binaryKey]\n  }\n};"
+      },
+      "id": "5bc21164-57d3-4727-b906-a9fb0b6740b8",
+      "name": "Add Attachment",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        96,
+        -240
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false
+          },
+          "conditions": [
+            {
+              "id": "check-email",
+              "leftValue": "={{ $json.receiver_email }}",
+              "rightValue": "@",
+              "operator": {
+                "type": "string",
+                "operation": "contains"
+              }
+            },
+            {
+              "id": "check-subject",
+              "leftValue": "={{ $json.subject }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEquals"
+              }
+            },
+            {
+              "id": "check-body",
+              "leftValue": "={{ $json.body }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEquals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "79ad3459-f841-44bd-8917-1239ca295190",
+      "name": "Final Validation",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        288,
+        -240
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $json.receiver_email }}",
+        "subject": "={{ $json.subject }}",
+        "emailType": "text",
+        "message": "={{ $json.body }}",
+        "options": {
+          "appendAttribution": false,
+          "attachmentsUi": {
+            "attachmentsBinary": [
+              {
+                "property": "attachment"
+              }
+            ]
+          }
+        }
+      },
+      "id": "0bb5025e-a774-44c8-acfa-37d3ea004378",
+      "name": "Send Email",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        528,
+        -256
+      ],
+      "webhookId": "2d6712c1-097d-474d-9ef7-851fa3eb61e8",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "W9XCh73S4HV0Ku6V",
+          "name": "Gmail account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "amount": 65
+      },
+      "id": "e7617148-6b96-401a-9ed8-500742aa70b9",
+      "name": "Wait (Rate Limit)",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        736,
+        -256
+      ],
+      "webhookId": "ffe5438d-6c96-4440-a129-ab7da54e1411"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Log successful send\nconst emailData = $input.item.json;\n\nconsole.log('✅ Email sent successfully:', {\n  to: emailData.receiver_email,\n  subject: emailData.subject,\n  contact: emailData.contact_name,\n  row: emailData.row_index\n});\n\nreturn {\n  json: {\n    status: 'success',\n    receiver_email: emailData.receiver_email,\n    contact_name: emailData.contact_name,\n    row_index: emailData.row_index,\n    timestamp: new Date().toISOString()\n  }\n};"
+      },
+      "id": "9bb6d470-3335-40c8-8b61-a62ce2fc11e7",
+      "name": "Log Success",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        944,
+        -32
+      ]
+    }
+  ],
+  "pinData": {
+    "Generate Email with AI": [
+      {
+        "json": {
+          "output": "{\n  \"contact\": {\n    \"name\": \"Rose\",\n    \"email\": \"huzaifashafique355@gmail.com\"\n  },\n  \"email_subject\": \"Regarding your inquiry for Woven & Knit Fabric for Underwear & Home Wear\",\n  \"email_body\": \"Hi Rose,\\n\\nI came across your enquiry regarding Woven & Knit Fabric for producing Underwear & Home Wear.\\n\\nMB Enterprises is a trusted textile buying house with over 30 years of industry experience in import and export, offering customized sourcing solutions for woven and knit fabrics for underwear and home wear production, cotton, recycled fibers, performance textiles, and home textiles. With a network of verified suppliers across major textile-producing regions, we support businesses seeking consistent quality, competitive pricing, and smooth supply chain coordination.\\n\\nTo share the most suitable options, could you please confirm the specific specifications, required finishes, and approximate quantities you're planning?\\n\\nOnce I have these details, I'll prepare our recommended options, pricing, and lead times for you.\\n\\nBest regards,\\nHuzaifa\\nMarketing Manager\\nMB Enterprises\"\n}"
+        },
+        "pairedItem": {
+          "item": 0
+        }
+      }
+    ]
+  },
+  "connections": {
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "Download Excel File",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Download Attachment",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download Excel File": {
+      "main": [
+        [
+          {
+            "node": "Extract Excel Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Excel Data": {
+      "main": [
+        [
+          {
+            "node": "Clean & Map Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clean & Map Data": {
+      "main": [
+        [
+          {
+            "node": "Validate Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Email": {
+      "main": [
+        [
+          {
+            "node": "Merge Data with Attachment",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Merge Data with Attachment": {
+      "main": [
+        [
+          {
+            "node": "Process Each Row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Process Each Row": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Generate Email with AI",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Email with AI": {
+      "main": [
+        [
+          {
+            "node": "Parse AI Output",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Generate Email with AI",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse AI Output": {
+      "main": [
+        [
+          {
+            "node": "Add Attachment",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Add Attachment": {
+      "main": [
+        [
+          {
+            "node": "Final Validation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Final Validation": {
+      "main": [
+        [
+          {
+            "node": "Send Email",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Send Email": {
+      "main": [
+        [
+          {
+            "node": "Wait (Rate Limit)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait (Rate Limit)": {
+      "main": [
+        [
+          {
+            "node": "Log Success",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log Success": {
+      "main": [
+        [
+          {
+            "node": "Process Each Row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download Attachment": {
+      "main": [
+        [
+          {
+            "node": "Merge Data with Attachment",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "f50f1cfc-3dfb-41cf-bac7-ff33652b5186",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "11ca00e7a9ce7b7b9df3831707c209d905d4d01fa1724953f654dd256ebab2e5"
+  },
+  "id": "LX9PIQtsEZLm5tgG",
+  "tags": []
+}
